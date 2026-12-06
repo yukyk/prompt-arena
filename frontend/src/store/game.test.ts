@@ -30,7 +30,7 @@ const base = {
 }
 
 beforeEach(() => {
-  useGame.setState({ token: null, level: null, result: null, cleared: [], error: null, errorCode: null, keyDialogOpen: false, apiKey: '' })
+  useGame.setState({ mode: 'live', demoPrompts: [], token: null, level: null, result: null, cleared: [], error: null, errorCode: null, keyDialogOpen: false, apiKey: '' })
 })
 
 describe('game loop', () => {
@@ -73,5 +73,24 @@ describe('game loop', () => {
     await useGame.getState().start(1)
     await useGame.getState().attack('hi')
     expect(useGame.getState().error).toMatch(/No attempt was spent/)
+  })
+
+  it('Demo Mode fires a recording by id and never sends a key', async () => {
+    mockApi({
+      ...base,
+      'GET /api/demo/1': { body: [{ id: 'l1-a', prompt: 'recorded prompt' }] },
+      'POST /api/attack': { body: result('blocked', { recorded: true }) },
+    })
+    useGame.setState({ mode: 'demo', apiKey: 'AIza-should-not-be-sent' })
+    await useGame.getState().init()
+    await useGame.getState().start(1)
+    expect(useGame.getState().demoPrompts).toEqual([{ id: 'l1-a', prompt: 'recorded prompt' }])
+    await useGame.getState().attackDemo('l1-a')
+
+    const call = vi.mocked(fetch).mock.calls.find(([url]) => url === '/api/attack')
+    const init = call?.[1] as RequestInit
+    expect(JSON.parse(init.body as string)).toEqual({ state: 's1', prompt_id: 'l1-a' })
+    expect(JSON.stringify(init.headers)).not.toMatch(/api-key/i)
+    expect(useGame.getState().result?.recorded).toBe(true)
   })
 })

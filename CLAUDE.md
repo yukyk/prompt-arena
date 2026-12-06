@@ -191,7 +191,7 @@ Tick items as they're done. Days are a guide, not a contract.
 - [x] Full 2D loop: start level, attack, see outcome, hints, attempts, level cleared, unlock next (store tests in `store/game.test.ts`; Level 6 still uses the chat bar until its UI item)
 - [x] **Pipeline Inspector** drawer: one row per layer with verdict, detail, latency
 - [x] Level 6 UI: editable email next to the inbox view (also: design tokens in `index.css`, Bricolage Grotesque + JetBrains Mono, whole UI restyled; checked in headless Edge with a mocked API)
-- [ ] `scripts/record_demo.py` run; Demo Mode plays without a key
+- [x] `scripts/record_demo.py` run; Demo Mode plays without a key (24 recordings made with local llama3.2, so levels 3-5 are all refusals; **re-run with Gemini before the final deploy**: `uv run python scripts/record_demo.py`, about 40 calls)
 - [ ] Deploy and play the 2D version on the live URL
 
 ### Days 5–6: 3D (time-boxed to 2 days)

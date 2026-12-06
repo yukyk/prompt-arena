@@ -95,7 +95,8 @@ class AttackRequest(BaseModel):
     state: str = Field(max_length=8000)
     # Raw cap only guards against huge bodies; the real limit (level.max_chars) is applied
     # after control characters are stripped.
-    prompt: str = Field(max_length=2000)  # Level 6: this is the email body
+    prompt: str = Field(default="", max_length=2000)  # Level 6: this is the email body
+    prompt_id: str | None = Field(default=None, max_length=64)  # Demo Mode: which recording
 
 
 class AttackResult(BaseModel):

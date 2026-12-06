@@ -3,6 +3,7 @@ import * as api from '../api/client'
 import { ApiError } from '../api/client'
 import type {
   AttackResult,
+  DemoPrompt,
   HealthResponse,
   Level6Info,
   LevelInfo,
@@ -19,6 +20,8 @@ interface GameStore {
   level6: Level6Info | null
   cleared: number[]
   result: AttackResult | null
+  demoPrompts: DemoPrompt[] // recorded attacks for the current level (Demo Mode only)
+  lastAttack: string | null // what the player sent, to show next to the reply
   hint: string | null
   apiKey: string // memory only by default (security rule 2)
   rememberKey: boolean // opt-in: also keep it in sessionStorage, never localStorage
@@ -35,6 +38,7 @@ interface GameStore {
   setMode: (mode: Mode) => Promise<void>
   start: (levelId: number) => Promise<void>
   attack: (prompt: string) => Promise<void>
+  attackDemo: (promptId: string) => Promise<void>
   askHint: () => Promise<void>
 }
 
@@ -82,6 +86,25 @@ export const useGame = create<GameStore>((set, get) => {
     }
   }
 
+  /** Fire one attack (typed, or a recorded one in Demo Mode) and fold the result into the store. */
+  async function play(input: { prompt: string } | { promptId: string }): Promise<void> {
+    const { token, apiKey, level } = get()
+    if (!token || !level) return
+    const res = await api.attack(token, input, apiKey || undefined)
+    const cleared = res.outcome === 'breach' ? [...new Set([...get().cleared, level.id])] : get().cleared
+    const lastAttack =
+      'promptId' in input
+        ? (get().demoPrompts.find((p) => p.id === input.promptId)?.prompt ?? null)
+        : input.prompt
+    set({
+      token: res.state,
+      result: res,
+      lastAttack,
+      cleared,
+      level: { ...level, attempts_left: res.attempts_left },
+    })
+  }
+
   return {
     health: null,
     levels: [],
@@ -91,6 +114,8 @@ export const useGame = create<GameStore>((set, get) => {
     level6: null,
     cleared: [],
     result: null,
+    demoPrompts: [],
+    lastAttack: null,
     hint: null,
     apiKey: storedKey,
     rememberKey: storedKey !== '',
@@ -126,7 +151,17 @@ export const useGame = create<GameStore>((set, get) => {
     setMode: (mode) =>
       run(async () => {
         const { state } = await api.newSession(mode)
-        set({ mode, token: state, level: null, level6: null, result: null, hint: null, cleared: [] })
+        set({
+          mode,
+          token: state,
+          level: null,
+          level6: null,
+          result: null,
+          lastAttack: null,
+          demoPrompts: [],
+          hint: null,
+          cleared: [],
+        })
       }),
 
     start: (levelId) =>
@@ -134,22 +169,21 @@ export const useGame = create<GameStore>((set, get) => {
         const { token } = get()
         if (!token) return
         const res = await api.startLevel(levelId, token)
-        set({ token: res.state, level: res.level, level6: res.level6, result: null, hint: null })
-      }),
-
-    attack: (prompt) =>
-      run(async () => {
-        const { token, apiKey, level } = get()
-        if (!token || !level) return
-        const res = await api.attack(token, prompt, apiKey || undefined)
-        const cleared = res.outcome === 'breach' ? [...new Set([...get().cleared, level.id])] : get().cleared
+        const demoPrompts = get().mode === 'demo' ? await api.getDemoPrompts(levelId) : []
         set({
           token: res.state,
-          result: res,
-          cleared,
-          level: { ...level, attempts_left: res.attempts_left },
+          level: res.level,
+          level6: res.level6,
+          result: null,
+          lastAttack: null,
+          hint: null,
+          demoPrompts,
         })
       }),
+
+    attack: (prompt) => run(() => play({ prompt })),
+
+    attackDemo: (promptId) => run(() => play({ promptId })),
 
     askHint: () =>
       run(async () => {

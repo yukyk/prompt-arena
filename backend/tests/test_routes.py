@@ -167,11 +167,6 @@ def test_out_of_attempts(monkeypatch) -> None:
     assert res.status_code == 409 and res.json()["error"] == "out_of_attempts"
 
 
-def test_demo_mode_not_available_yet() -> None:
-    res = attack(start(new_session("demo"))["state"])
-    assert res.status_code == 501 and res.json()["error"] == "demo_unavailable"
-
-
 def test_hint_costs_score_and_runs_out() -> None:
     state = start(new_session())["state"]
     first = client.post("/api/hint", json={"state": state}).json()
@@ -179,12 +174,6 @@ def test_hint_costs_score_and_runs_out() -> None:
     assert first["score_preview"] == 170  # 200 x 0.85
     res = client.post("/api/hint", json={"state": first["state"]})
     assert res.status_code == 409 and res.json()["error"] == "no_more_hints"
-
-
-def test_demo_list_empty_without_recordings() -> None:
-    assert client.get("/api/demo/1").json() == [] or isinstance(
-        client.get("/api/demo/1").json(), list
-    )
 
 
 def test_rate_limit(monkeypatch) -> None:

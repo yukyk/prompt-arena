@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useGame } from '../store/game'
+import { DemoPicker } from './DemoPicker'
 
 export function ChatBar() {
-  const { level, level6, busy, result, attack } = useGame()
+  const { level, level6, busy, result, attack, mode } = useGame()
   const [text, setText] = useState('')
   if (level6) return null // Level 6 has its own editor, in the inbox
+  if (mode === 'demo') return <div className="border-t border-line bg-ink p-3"><DemoPicker /></div>
   const done = result?.outcome === 'breach' || level?.attempts_left === 0
   const disabled = !level || busy || done
   const max = level?.max_chars ?? 300

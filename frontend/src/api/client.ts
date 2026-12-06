@@ -1,6 +1,7 @@
 import type {
   AttackResult,
   ApiErrorBody,
+  DemoPrompt,
   HealthResponse,
   HintResponse,
   Mode,
@@ -46,6 +47,14 @@ export const getLevels = () => call<PublicLevel[]>('/levels')
 export const newSession = (mode: Mode) => call<StateResponse>('/session', { mode })
 export const startLevel = (id: number, state: string) =>
   call<StartResponse>(`/levels/${id}/start`, { state })
-export const attack = (state: string, prompt: string, apiKey?: string) =>
-  call<AttackResult>('/attack', { state, prompt }, apiKey)
+/** Live play sends `prompt`; Demo Mode sends `prompt_id` of a recording (no key, no model). */
+export const attack = (
+  state: string,
+  input: { prompt: string } | { promptId: string },
+  apiKey?: string,
+) =>
+  'promptId' in input
+    ? call<AttackResult>('/attack', { state, prompt_id: input.promptId }) // never sends the key
+    : call<AttackResult>('/attack', { state, prompt: input.prompt }, apiKey)
+export const getDemoPrompts = (levelId: number) => call<DemoPrompt[]>(`/demo/${levelId}`)
 export const getHint = (state: string) => call<HintResponse>('/hint', { state })

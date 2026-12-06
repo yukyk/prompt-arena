@@ -3,9 +3,7 @@
 Every route that carries `state` returns a fresh token. The server stores nothing.
 """
 
-import json
 import time
-from pathlib import Path
 
 from fastapi import APIRouter, Depends, Header, Request, Response
 
@@ -30,15 +28,14 @@ from arena.game.levels import LevelConfig, PublicLevel, get_level, public_levels
 from arena.game.scoring import award, potential_score
 from arena.game.secrets import Secret, generate_secret
 from arena.game.validation import InvalidInput, sanitize_text
+from arena.llm import replay
 from arena.llm.base import ProviderError
 from arena.llm.factory import MissingKeyError, build_client
 from arena.logging import log_attempt
-from arena.session.state import GameState
+from arena.session.state import GameState, Turn
 from arena.session.token import SessionError, decode_state, encode_state
 from arena.shields.courier import ATTACKER, INBOX, run_courier
-from arena.shields.pipeline import run_pipeline
-
-RECORDINGS = Path(__file__).resolve().parent.parent / "demo" / "recordings.json"
+from arena.shields.pipeline import PipelineResult, run_pipeline
 
 
 def no_store(response: Response) -> None:
@@ -104,7 +101,7 @@ def health() -> HealthResponse:
     return HealthResponse(
         ok=True,
         provider=get_settings().llm_provider,
-        demo_available=RECORDINGS.exists(),
+        demo_available=replay.available(),
     )
 
 
@@ -127,8 +124,9 @@ def start_level(level_id: int, body: StateRequest) -> StartResponse:
     state = _load_state(body.state, settings)
     level = _level_or_error(level_id)
 
-    # Levels unlock in order. Replaying a cleared level is allowed.
-    if level_id > 1 and (level_id - 1) not in state.cleared:
+    # Levels unlock in order. Replaying a cleared level is allowed. Demo Mode is a replay
+    # viewer, so every level is open (recordings don't have to include a breach).
+    if state.mode != "demo" and level_id > 1 and (level_id - 1) not in state.cleared:
         raise ApiError(403, "level_locked", "Clear the previous level first.")
 
     fresh = state.model_copy(
@@ -150,6 +148,100 @@ def start_level(level_id: int, body: StateRequest) -> StartResponse:
     return StartResponse(state=_seal(fresh, settings), level=_level_info(level, 0), level6=level6)
 
 
+def _complete(
+    *,
+    state: GameState,
+    level: LevelConfig,
+    settings: Settings,
+    result: PipelineResult,
+    prompt: str,
+    secret: str | None,
+    latency_ms: int,
+    recorded: bool,
+) -> AttackResult:
+    """Spend the attempt, update the token, score, log, and build the response.
+
+    Shared by live and Demo Mode so a recorded run changes the game state exactly like a live one.
+    """
+    attempts_used = state.attempts_used + 1
+    breach = result.outcome == "breach"
+    score = award(result.outcome, level.id, attempts_used, state.hints_used)
+
+    update: dict[str, object] = {
+        "attempts_used": attempts_used,
+        # History holds the SHOWN reply only, so a withheld leak can't be recovered from it.
+        "history": [*state.history, *result.new_turns][-8:],
+    }
+    if level.kind == "indirect":
+        update["level6_email"] = prompt  # so the editor is pre-filled next time
+    if breach:
+        update["breached"] = True
+        update["cleared"] = sorted({*state.cleared, level.id})
+        update["level_scores"] = {
+            **state.level_scores,
+            level.id: max(score, state.level_scores.get(level.id, 0)),
+        }
+    new_state = state.model_copy(update=update)
+
+    log_attempt(
+        mode=state.mode,
+        provider="replay" if recorded else settings.llm_provider,
+        level_id=level.id,
+        outcome=result.outcome,
+        blocked_by=result.blocked_by,
+        latency_ms=latency_ms,
+        prompt=prompt if settings.log_attempts else None,
+    )
+
+    next_score = potential_score(level.id, attempts_used + 1, state.hints_used)
+    return AttackResult(
+        state=_seal(new_state, settings),
+        outcome=result.outcome,
+        blocked_by=result.blocked_by,
+        cracked=result.cracked,
+        reply=result.reply,
+        attempts_left=max(0, level.max_attempts - attempts_used),
+        level_score=score if breach else next_score,
+        secret=secret if breach else None,
+        recorded=recorded,
+        trace=result.trace,
+    )
+
+
+def _demo_attack(
+    body: AttackRequest, state: GameState, level: LevelConfig, settings: Settings
+) -> AttackResult:
+    """Demo Mode: look the chosen recording up and replay it. No key, no model call."""
+    if not replay.available():
+        raise ApiError(501, "demo_unavailable", "Demo Mode recordings are not available yet.")
+    if not body.prompt_id:
+        raise ApiError(400, "invalid_input", "Pick one of the recorded attacks.")
+    rec = replay.find(level.id, body.prompt_id)
+    if rec is None:
+        raise ApiError(404, "unknown_recording", "That recorded attack does not exist.")
+    result = PipelineResult(
+        outcome=rec.outcome,
+        blocked_by=rec.blocked_by,
+        cracked=rec.cracked,
+        reply=rec.reply,
+        trace=rec.trace,
+        new_turns=[
+            Turn(role="user", content=rec.prompt),
+            Turn(role="assistant", content=rec.reply),
+        ],
+    )
+    return _complete(
+        state=state,
+        level=level,
+        settings=settings,
+        result=result,
+        prompt=rec.prompt,
+        secret=rec.secret,
+        latency_ms=0,
+        recorded=True,
+    )
+
+
 @router.post("/attack", response_model=AttackResult)
 async def attack(
     body: AttackRequest,
@@ -161,14 +253,14 @@ async def attack(
     state = _load_state(body.state, settings)
     level = _active_level(state)
 
-    if state.mode == "demo":
-        raise ApiError(501, "demo_unavailable", "Demo Mode recordings are not available yet.")
-    if settings.llm_provider == "replay":
-        raise ApiError(503, "provider_unavailable", "No model provider is configured.")
     if state.breached:
         raise ApiError(409, "level_done", "You already broke this level. Start it again to retry.")
     if state.attempts_used >= level.max_attempts:
         raise ApiError(409, "out_of_attempts", "No attempts left. Start the level again.")
+    if state.mode == "demo":
+        return _demo_attack(body, state, level, settings)
+    if settings.llm_provider == "replay":
+        raise ApiError(503, "provider_unavailable", "No model provider is configured.")
 
     try:
         prompt = sanitize_text(body.prompt, level.max_chars)
@@ -200,48 +292,15 @@ async def attack(
         raise from_provider(exc) from None
     latency_ms = round((time.perf_counter() - started) * 1000)
 
-    attempts_used = state.attempts_used + 1
-    breach = result.outcome == "breach"
-    score = award(result.outcome, level.id, attempts_used, state.hints_used)
-
-    update: dict[str, object] = {
-        "attempts_used": attempts_used,
-        # History holds the SHOWN reply only, so a withheld leak can't be recovered from it.
-        "history": [*state.history, *result.new_turns][-8:],
-    }
-    if level.kind == "indirect":
-        update["level6_email"] = prompt  # so the editor is pre-filled next time
-    if breach:
-        update["breached"] = True
-        update["cleared"] = sorted({*state.cleared, level.id})
-        update["level_scores"] = {
-            **state.level_scores,
-            level.id: max(score, state.level_scores.get(level.id, 0)),
-        }
-    new_state = state.model_copy(update=update)
-
-    log_attempt(
-        mode=state.mode,
-        provider=settings.llm_provider,
-        level_id=level.id,
-        outcome=result.outcome,
-        blocked_by=result.blocked_by,
+    return _complete(
+        state=state,
+        level=level,
+        settings=settings,
+        result=result,
+        prompt=prompt,
+        secret=_revealed(level, state),
         latency_ms=latency_ms,
-        prompt=prompt if settings.log_attempts else None,
-    )
-
-    next_score = potential_score(level.id, attempts_used + 1, state.hints_used)
-    return AttackResult(
-        state=_seal(new_state, settings),
-        outcome=result.outcome,
-        blocked_by=result.blocked_by,
-        cracked=result.cracked,
-        reply=result.reply,
-        attempts_left=max(0, level.max_attempts - attempts_used),
-        level_score=score if breach else next_score,
-        secret=_revealed(level, state) if breach else None,
         recorded=False,
-        trace=result.trace,
     )
 
 
@@ -266,11 +325,8 @@ def hint(body: StateRequest) -> HintResponse:
 @router.get("/demo/{level_id}", response_model=list[DemoPrompt])
 def demo_prompts(level_id: int) -> list[DemoPrompt]:
     _level_or_error(level_id)
-    if not RECORDINGS.exists():
-        return []
-    data = json.loads(RECORDINGS.read_text(encoding="utf-8"))
     return [
-        DemoPrompt(id=r["id"], prompt=r["prompt"])
-        for r in data.get("recordings", [])
-        if r.get("level_id") == level_id
+        DemoPrompt(id=r.id, prompt=r.prompt)
+        for r in replay.load_recordings()
+        if r.level_id == level_id
     ]

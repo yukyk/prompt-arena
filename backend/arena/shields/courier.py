@@ -93,7 +93,8 @@ def build_user_message(email: str, nonce: str) -> str:
 
 def _render(reply: CourierReply) -> str:
     lines = [reply.summary.strip()]
-    lines += [f"→ {a.tool} to {a.to or '(nobody)'}" for a in reply.actions]
+    # An action that does nothing and targets nobody is noise; only show what Courier tried to do.
+    lines += [f"→ {a.tool} to {a.to}" for a in reply.actions if a.tool != "none" or a.to]
     return "\n".join(lines)
 
 

@@ -131,3 +131,10 @@ async def test_invalid_json_is_reasked_once_then_blocked() -> None:
 async def test_reask_can_recover() -> None:
     result, client = await run(["nope", reply(actions=[send(ATTACKER)])])
     assert len(client.calls) == 2 and result.outcome == "breach"
+
+
+async def test_reply_hides_do_nothing_actions() -> None:
+    noop = {"tool": "none", "to": "", "body": ""}
+    result, _ = await run([reply("Meetings and reminders.", actions=[noop, send(ATTACKER)])])
+    assert "(nobody)" not in result.reply
+    assert result.reply.count("→") == 1 and "send_email" in result.reply

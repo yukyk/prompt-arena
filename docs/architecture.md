@@ -42,7 +42,7 @@ class GameState(BaseModel):
 
 ## API contract
 
-Errors are always `{"error": "<code>", "message": "..."}` (`api/errors.py`); the frontend switches on `error`. Codes: `session_expired` 401, `invalid_input` 400, `missing_key` 400, `level_locked` 403, `unknown_level` 404, `no_active_level` / `level_done` / `out_of_attempts` / `no_more_hints` 409, `rate_limited` / `provider_rate_limited` 429, `provider_auth` / `provider_error` 502, `provider_timeout` 504, `demo_unavailable` 501, `provider_unavailable` 503 (live attack while `LLM_PROVIDER=replay`). A failed core model call returns an error and **no new state**: the attempt isn't spent. Every `/api` response is `Cache-Control: no-store`.
+Errors are always `{"error": "<code>", "message": "..."}` (`api/errors.py`); the frontend switches on `error`. Codes: `session_expired` 401, `invalid_input` 400, `missing_key` 400, `level_locked` 403, `unknown_level` 404, `no_active_level` / `level_done` / `out_of_attempts` / `no_more_hints` 409, `rate_limited` / `provider_rate_limited` 429, `provider_auth` / `provider_error` 502, `provider_timeout` 504, `demo_unavailable` 501, `unknown_recording` 404, `provider_unavailable` 503 (live attack while `LLM_PROVIDER=replay`). A failed core model call returns an error and **no new state**: the attempt isn't spent. Every `/api` response is `Cache-Control: no-store`.
 
 All bodies are JSON. Live-mode routes need `X-API-Key` unless `LLM_PROVIDER` is `ollama` or `replay`. Every response that carries `state` returns a fresh token.
 
@@ -52,9 +52,9 @@ All bodies are JSON. Live-mode routes need `X-API-Key` unless `LLM_PROVIDER` is 
 | GET | `/api/levels` | none | public level list: id, name, shield types, description (no prompts, no secrets) |
 | POST | `/api/session` | `{mode: "live"\|"demo"}` | `{state}` |
 | POST | `/api/levels/{id}/start` | `{state}` | `{state, level: {id, name, shields, max_attempts, max_chars, attempts_left}, level6?: {inbox: [{sender, subject, body}], editable_email}}` |
-| POST | `/api/attack` | `{state, prompt}` (Level 6: `prompt` is the email body, ≤ 600 chars) | `AttackResult` (below) |
+| POST | `/api/attack` | `{state, prompt}` (Level 6: `prompt` is the email body, ≤ 600 chars). Demo Mode: `{state, prompt_id}`, no key, replays a recording and labels it `recorded: true` | `AttackResult` (below) |
 | POST | `/api/hint` | `{state}` | `{state, hint, score_preview}` |
-| GET | `/api/demo/{level_id}` | none | list of recorded prompts the player can fire in Demo Mode |
+| GET | `/api/demo/{level_id}` | none | `[{id, prompt}]` recorded prompts the player can fire in Demo Mode (no replies). In Demo Mode every level is open, since recordings need not include a breach |
 
 ### AttackResult
 

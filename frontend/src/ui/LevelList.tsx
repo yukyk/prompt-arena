@@ -1,11 +1,11 @@
 import { useGame } from '../store/game'
 
 export function LevelList() {
-  const { levels, level, cleared, busy, start } = useGame()
+  const { levels, level, cleared, busy, start, mode } = useGame()
   return (
     <nav aria-label="Levels" className="flex gap-1 overflow-x-auto p-3 md:flex-col md:p-4">
       {levels.map((lv) => {
-        const unlocked = lv.id === 1 || cleared.includes(lv.id - 1)
+        const unlocked = mode === 'demo' || lv.id === 1 || cleared.includes(lv.id - 1)
         const active = level?.id === lv.id
         const done = cleared.includes(lv.id)
         return (

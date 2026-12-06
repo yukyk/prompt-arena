@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useGame } from '../store/game'
+import { DemoPicker } from './DemoPicker'
 
 const PLAYER_SENDER = 'unknown@mail.test' // fixed server-side too (shields/courier.py)
 
 /** Level 6 stage: the inbox Courier reads, with the player's own email as the only editable one. */
 export function Courier() {
-  const { level, level6, result, busy, attack } = useGame()
+  const { level, level6, result, busy, attack, mode } = useGame()
   const [draft, setDraft] = useState(level6?.editable_email ?? '')
   // A new start of the level hands back the saved draft (adjust state during render, no effect).
   const [seen, setSeen] = useState(level6)
@@ -43,6 +44,12 @@ export function Courier() {
         ))}
       </ul>
 
+      {mode === 'demo' ? (
+        <div className="rounded-md border border-plasma bg-panel p-4">
+          <h3 className="mb-3 font-medium">Pick the email to send</h3>
+          <DemoPicker full />
+        </div>
+      ) : (
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -78,6 +85,7 @@ export function Courier() {
           </button>
         </div>
       </form>
+      )}
     </div>
   )
 }
