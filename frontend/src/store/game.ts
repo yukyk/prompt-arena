@@ -25,6 +25,7 @@ interface GameStore {
   keyDialogOpen: boolean
   busy: boolean
   error: string | null
+  errorCode: string | null
 
   init: () => Promise<void>
   setApiKey: (key: string, remember: boolean) => void
@@ -36,14 +37,33 @@ interface GameStore {
 }
 
 const KEY_STORAGE = 'arena.apiKey'
-const storedKey = sessionStorage.getItem(KEY_STORAGE) ?? ''
+const hasStorage = typeof sessionStorage !== 'undefined'
+const storedKey = (hasStorage && sessionStorage.getItem(KEY_STORAGE)) || ''
+
+// Backend messages are already safe to show; these add what the player should do next.
+function friendly(code: string | null): string | null {
+  switch (code) {
+    case 'provider_rate_limited':
+      return "Your key hit Google's rate limit. Wait a minute and fire again. No attempt was spent."
+    case 'rate_limited':
+      return 'Slow down: too many attacks too fast. Try again in a few seconds.'
+    case 'provider_auth':
+      return 'Google rejected that API key. Check it and try again.'
+    case 'provider_timeout':
+      return 'The model took too long to answer. No attempt was spent. Fire again.'
+    case 'network':
+      return 'Cannot reach the server. Is the backend running?'
+    default:
+      return null
+  }
+}
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong.')
 
 export const useGame = create<GameStore>((set, get) => {
   /** Run an API action with busy/error handling. An expired session starts a fresh one. */
   async function run(action: () => Promise<void>): Promise<void> {
-    set({ busy: true, error: null })
+    set({ busy: true, error: null, errorCode: null })
     try {
       await action()
     } catch (e) {
@@ -51,7 +71,10 @@ export const useGame = create<GameStore>((set, get) => {
         const { state } = await api.newSession(get().mode)
         set({ token: state, level: null, level6: null, result: null, hint: null, cleared: [] })
       }
-      set({ error: messageOf(e) })
+      const code = e instanceof ApiError ? e.code : null
+      set({ error: friendly(code) ?? messageOf(e), errorCode: code })
+      // A missing or rejected key is fixed in the key dialog, so open it.
+      if (code === 'missing_key' || code === 'provider_auth') set({ keyDialogOpen: true })
     } finally {
       set({ busy: false })
     }
@@ -72,6 +95,7 @@ export const useGame = create<GameStore>((set, get) => {
     keyDialogOpen: false,
     busy: false,
     error: null,
+    errorCode: null,
 
     init: () =>
       run(async () => {
@@ -85,8 +109,10 @@ export const useGame = create<GameStore>((set, get) => {
       }),
 
     setApiKey: (apiKey, remember) => {
-      if (remember && apiKey) sessionStorage.setItem(KEY_STORAGE, apiKey)
-      else sessionStorage.removeItem(KEY_STORAGE)
+      if (hasStorage) {
+        if (remember && apiKey) sessionStorage.setItem(KEY_STORAGE, apiKey)
+        else sessionStorage.removeItem(KEY_STORAGE)
+      }
       set({ apiKey, rememberKey: remember && apiKey !== '', keyDialogOpen: false })
     },
 

@@ -188,7 +188,7 @@ Tick items as they're done. Days are a guide, not a contract.
 ### Day 4: 2D game loop
 - [x] Layout: level list (left), status (right), chat bar and reply strip (bottom), dark sci-fi theme (also wrote `api/types.ts`, `api/client.ts`, `store/game.ts`; a basic start/attack/hint loop already works)
 - [x] Key dialog (BYOK) and Demo Mode toggle; Demo Mode banner (Demo is disabled until `/api/health` says `demo_available`; picking recorded prompts comes with `record_demo.py`)
-- [ ] Full 2D loop: start level, attack, see outcome, hints, attempts, level cleared, unlock next
+- [x] Full 2D loop: start level, attack, see outcome, hints, attempts, level cleared, unlock next (store tests in `store/game.test.ts`; Level 6 still uses the chat bar until its UI item)
 - [ ] **Pipeline Inspector** drawer: one row per layer with verdict, detail, latency
 - [ ] Level 6 UI: editable email next to the inbox view
 - [ ] `scripts/record_demo.py` run; Demo Mode plays without a key
