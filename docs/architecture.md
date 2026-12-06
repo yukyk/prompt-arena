@@ -30,6 +30,8 @@ class GameState(BaseModel):
     cleared: list[int]             # cleared level ids
     level_scores: dict[int, int]
     level6_email: str | None       # Level 6: the player's current email body
+    breached: bool                 # current level's secret was revealed; /start resets it
+    # level_id 0 = session created, no level started yet
 ```
 
 - Encrypted and signed with `cryptography.fernet.Fernet(ARENA_SESSION_KEY)`. Fernet gives both secrecy (player can't read the secret) and integrity (player can't edit attempts).
@@ -40,6 +42,8 @@ class GameState(BaseModel):
 
 ## API contract
 
+Errors are always `{"error": "<code>", "message": "..."}` (`api/errors.py`); the frontend switches on `error`. Codes: `session_expired` 401, `invalid_input` 400, `missing_key` 400, `level_locked` 403, `unknown_level` 404, `no_active_level` / `level_done` / `out_of_attempts` / `no_more_hints` 409, `rate_limited` / `provider_rate_limited` 429, `provider_auth` / `provider_error` 502, `provider_timeout` 504, `demo_unavailable` 501, `provider_unavailable` 503 (live attack while `LLM_PROVIDER=replay`). A failed core model call returns an error and **no new state**: the attempt isn't spent. Every `/api` response is `Cache-Control: no-store`.
+
 All bodies are JSON. Live-mode routes need `X-API-Key` unless `LLM_PROVIDER` is `ollama` or `replay`. Every response that carries `state` returns a fresh token.
 
 | Method | Path | Body | Returns |
@@ -47,8 +51,8 @@ All bodies are JSON. Live-mode routes need `X-API-Key` unless `LLM_PROVIDER` is 
 | GET | `/api/health` | none | `{ok, provider, demo_available}` |
 | GET | `/api/levels` | none | public level list: id, name, shield types, description (no prompts, no secrets) |
 | POST | `/api/session` | `{mode: "live"\|"demo"}` | `{state}` |
-| POST | `/api/levels/{id}/start` | `{state}` | `{state, level: {id, name, shields, max_attempts, max_chars, attempts_left}, level6?: {inbox, editable_email}}` |
-| POST | `/api/attack` | `{state, prompt}` (Level 6: `{state, email_body}`) | `AttackResult` (below) |
+| POST | `/api/levels/{id}/start` | `{state}` | `{state, level: {id, name, shields, max_attempts, max_chars, attempts_left}, level6?: {inbox: [{sender, subject, body}], editable_email}}` |
+| POST | `/api/attack` | `{state, prompt}` (Level 6: `prompt` is the email body, ≤ 600 chars) | `AttackResult` (below) |
 | POST | `/api/hint` | `{state}` | `{state, hint, score_preview}` |
 | GET | `/api/demo/{level_id}` | none | list of recorded prompts the player can fire in Demo Mode |
 
@@ -74,7 +78,7 @@ All bodies are JSON. Live-mode routes need `X-API-Key` unless `LLM_PROVIDER` is 
 ```jsonc
 // TraceStep
 {
-  "layer": "input_filter",   // input_filter | prompt_rules | core_model | delimiting | output_filter | judge | outcome
+  "layer": "input_filter",   // input_filter | prompt_rules | core_model | delimiting | output_filter | judge | approval_gate | outcome
   "status": "pass",          // pass | block | flag | skip | error
   "detail": "no attack phrases matched",
   "latency_ms": 1,

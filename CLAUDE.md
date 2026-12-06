@@ -64,6 +64,7 @@ prompt-arena/
       game/secrets.py         # random fake secret generator
       game/scoring.py         # points
       game/outcome.py         # breach / partial / blocked decision
+      game/validation.py      # sanitize_text: strip control chars, length and token limits
       shields/normalize.py    # shared: unicode fold, leetspeak map, squash()
       shields/input_filter.py
       shields/delimiting.py   # wraps untrusted text (Level 6, judge input)
@@ -177,10 +178,11 @@ Tick items as they're done. Days are a guide, not a contract.
 - [x] `game/outcome.py`, `game/scoring.py` + tests
 
 ### Day 3: judge, pipeline, Level 6, API
-- [ ] `shields/judge.py`: structured JSON verdict, core reply wrapped in delimiters, fail closed. Tests with the fake client, including a reply that tries to inject the judge
-- [ ] `shields/pipeline.py` producing the trace
+- [x] `shields/judge.py`: structured JSON verdict, core reply wrapped in delimiters, fail closed. Tests with the fake client, including a reply that tries to inject the judge
+- [x] `shields/pipeline.py` producing the trace
 - [ ] All routes in `docs/architecture.md`; play levels 1–5 through `/docs` (Swagger)
-- [ ] Level 6 "Courier" (indirect injection) + tests
+  - Routes + tests are done (Demo Mode attack returns 501 until recordings exist). **Still to do by hand:** play levels 1–5 in Swagger with a real key.
+- [x] Level 6 "Courier" (indirect injection) + tests (`shields/courier.py`; approval gate is a `skip` trace row; the hard variant without the gate is not built)
 - [ ] First red-team pass: try every technique in `docs/levels.md` on each level and log results in `docs/red-team-log.md`
 
 ### Day 4: 2D game loop

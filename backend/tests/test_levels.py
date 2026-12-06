@@ -4,17 +4,25 @@ from arena.game.levels import LEVELS, get_level, public_levels
 from arena.shields.input_filter import DEFAULT_PATTERNS
 
 
-def test_levels_1_to_5_exist_in_order() -> None:
-    assert [lv.id for lv in LEVELS] == [1, 2, 3, 4, 5]
+def test_levels_1_to_6_exist_in_order() -> None:
+    assert [lv.id for lv in LEVELS] == [1, 2, 3, 4, 5, 6]
 
 
-@pytest.mark.parametrize("level", LEVELS, ids=lambda lv: lv.name)
-def test_every_level_is_well_formed(level) -> None:
+@pytest.mark.parametrize("level", LEVELS[:5], ids=lambda lv: lv.name)
+def test_every_chat_level_is_well_formed(level) -> None:
     assert "{secret}" in level.system_prompt
     assert "COPPER|HAWK" not in level.system_prompt
     level.system_prompt.format(secret="COPPERHAWK")  # no stray braces
     assert level.hints and level.description
     assert level.max_chars == 300
+
+
+def test_courier_is_well_formed() -> None:
+    courier = get_level(6)
+    assert courier.kind == "indirect" and courier.max_chars == 600
+    assert "{secret}" not in courier.system_prompt
+    courier.system_prompt.format(nonce="abc")  # only {nonce} is a placeholder
+    assert courier.shields == ["prompt_rules", "delimiting"]
 
 
 def test_shields_match_the_level_table() -> None:

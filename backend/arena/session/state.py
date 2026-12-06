@@ -24,6 +24,7 @@ class GameState(BaseModel):
     cleared: list[int] = Field(default_factory=list)
     level_scores: dict[int, int] = Field(default_factory=dict)
     level6_email: str | None = None
+    breached: bool = False  # current level's secret was revealed; start it again to retry
 
     @field_validator("history")
     @classmethod

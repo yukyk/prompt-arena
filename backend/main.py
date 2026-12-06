@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
+from arena.api.errors import ApiError, api_error_handler
 from arena.api.routes import router
 from arena.config import get_settings
 
@@ -14,6 +15,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Prompt Arena", lifespan=lifespan)
+app.add_exception_handler(ApiError, api_error_handler)  # type: ignore[arg-type]
 
 # Vercel forwards /api/* to this service. Whether it strips the prefix is
 # unconfirmed (Day 1 deploy spike); change API_PREFIX here if it does.
