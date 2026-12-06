@@ -76,6 +76,7 @@ prompt-arena/
       llm/ollama.py
       llm/replay.py           # Demo Mode
       llm/fake.py             # scripted client for tests
+      llm/factory.py          # build_client(settings, role, visitor_key)
       demo/recordings.json    # recorded attempts for Demo Mode
       logging.py              # structured JSON logs, with redaction
     scripts/
@@ -163,8 +164,9 @@ Tick items as they're done. Days are a guide, not a contract.
 - [x] Create repo layout, `backend/pyproject.toml`, `frontend` Vite app, root `vercel.json` from this kit
 - [x] `GET /api/health` in FastAPI, a "hello" page in the frontend that calls it
 - [ ] **Deploy to Vercel now** and confirm `/api/health` works on the live URL. Check whether the backend sees `/api/health` or `/health` (see the guesses below) and fix route prefixes to match
-- [ ] `config.py` with all settings from `.env.example`; startup fails clearly on missing model names
+- [x] `config.py` with all settings from `.env.example`; startup fails clearly on missing model names
 - [ ] `llm/base.py`, `llm/gemini.py`, `llm/ollama.py`, `llm/fake.py`; `scripts/list_models.py`; one manual call works with each provider
+  - Code and unit tests are done (mocked). **Still to do by hand:** run `scripts/list_models.py` with your key, then one real call per provider.
 
 ### Day 2: game core and shields
 - [x] `game/secrets.py`, `game/levels.py` (levels 1–5 from `docs/levels.md`)
