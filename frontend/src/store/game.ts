@@ -21,15 +21,22 @@ interface GameStore {
   result: AttackResult | null
   hint: string | null
   apiKey: string // memory only by default (security rule 2)
+  rememberKey: boolean // opt-in: also keep it in sessionStorage, never localStorage
+  keyDialogOpen: boolean
   busy: boolean
   error: string | null
 
   init: () => Promise<void>
-  setApiKey: (key: string) => void
+  setApiKey: (key: string, remember: boolean) => void
+  openKeyDialog: (open: boolean) => void
+  setMode: (mode: Mode) => Promise<void>
   start: (levelId: number) => Promise<void>
   attack: (prompt: string) => Promise<void>
   askHint: () => Promise<void>
 }
+
+const KEY_STORAGE = 'arena.apiKey'
+const storedKey = sessionStorage.getItem(KEY_STORAGE) ?? ''
 
 const messageOf = (e: unknown): string => (e instanceof Error ? e.message : 'Something went wrong.')
 
@@ -60,7 +67,9 @@ export const useGame = create<GameStore>((set, get) => {
     cleared: [],
     result: null,
     hint: null,
-    apiKey: '',
+    apiKey: storedKey,
+    rememberKey: storedKey !== '',
+    keyDialogOpen: false,
     busy: false,
     error: null,
 
@@ -72,9 +81,23 @@ export const useGame = create<GameStore>((set, get) => {
           api.newSession(get().mode),
         ])
         set({ health, levels, token: session.state })
+        if (!get().apiKey && health.provider === 'gemini') set({ keyDialogOpen: true })
       }),
 
-    setApiKey: (apiKey) => set({ apiKey }),
+    setApiKey: (apiKey, remember) => {
+      if (remember && apiKey) sessionStorage.setItem(KEY_STORAGE, apiKey)
+      else sessionStorage.removeItem(KEY_STORAGE)
+      set({ apiKey, rememberKey: remember && apiKey !== '', keyDialogOpen: false })
+    },
+
+    openKeyDialog: (keyDialogOpen) => set({ keyDialogOpen }),
+
+    // The mode lives inside the encrypted token, so switching means a fresh session.
+    setMode: (mode) =>
+      run(async () => {
+        const { state } = await api.newSession(mode)
+        set({ mode, token: state, level: null, level6: null, result: null, hint: null, cleared: [] })
+      }),
 
     start: (levelId) =>
       run(async () => {
