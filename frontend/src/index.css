@@ -1,6 +1,51 @@
 @import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque";
+@import "@fontsource-variable/jetbrains-mono";
+
+/*
+  Design tokens. The four shield hues are fixed by the game (the 3D scene reuses them):
+  blue prompt rules, amber filters, red judge, green delimiting. Everything else stays
+  neutral so those hues carry meaning. Plasma is the core's light: primary actions, focus, wins.
+*/
+@theme {
+  --color-ink: #0b0c14;
+  --color-panel: #12131e;
+  --color-raised: #1a1c2a;
+  --color-line: #2a2d40;
+  --color-text: #e9e8f5;
+  --color-muted: #8f90a8;
+  --color-plasma: #b79cff;
+  --color-shield-prompt: #6ea8ff;
+  --color-shield-filter: #f2b64a;
+  --color-shield-judge: #ff6f7d;
+  --color-shield-delim: #4fd1a1;
+  --font-sans: "Bricolage Grotesque Variable", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
 
 body {
-  background: #05070d;
-  color: #d7e3ff;
+  background: var(--color-ink);
+  color: var(--color-text);
+  font-family: var(--font-sans);
+}
+
+/* The core's glow behind the stage. The 3D orb replaces it later. */
+.stage-glow {
+  background: radial-gradient(
+    55% 45% at 50% 40%,
+    color-mix(in oklab, var(--color-plasma) 11%, transparent),
+    transparent 70%
+  );
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-plasma);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
 }

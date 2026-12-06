@@ -3,25 +3,25 @@ import { useGame } from '../store/game'
 export function LevelList() {
   const { levels, level, cleared, busy, start } = useGame()
   return (
-    <nav className="flex flex-col gap-2 p-4">
-      <h2 className="text-xs uppercase tracking-widest text-slate-500">Levels</h2>
+    <nav aria-label="Levels" className="flex gap-1 overflow-x-auto p-3 md:flex-col md:p-4">
       {levels.map((lv) => {
         const unlocked = lv.id === 1 || cleared.includes(lv.id - 1)
         const active = level?.id === lv.id
+        const done = cleared.includes(lv.id)
         return (
           <button
             key={lv.id}
             disabled={!unlocked || busy}
             onClick={() => void start(lv.id)}
-            className={`rounded border px-3 py-2 text-left transition disabled:cursor-not-allowed disabled:opacity-40 ${
-              active
-                ? 'border-cyan-400 bg-cyan-400/10 shadow-[0_0_12px_-2px] shadow-cyan-400/50'
-                : 'border-slate-700 hover:border-cyan-600'
-            }`}
+            aria-current={active ? 'true' : undefined}
+            className={`flex shrink-0 items-baseline gap-3 rounded-md border-l-2 px-3 py-2 text-left transition-colors disabled:cursor-not-allowed ${
+              active ? 'border-plasma bg-raised text-text' : 'border-transparent text-muted hover:bg-panel hover:text-text'
+            } ${unlocked ? '' : 'opacity-50'}`}
           >
-            <span className="text-slate-500">{lv.id}.</span> {lv.name}
-            {cleared.includes(lv.id) && <span className="float-right text-emerald-400">✓</span>}
-            {!unlocked && <span className="float-right">🔒</span>}
+            <span className="w-4 font-mono text-xs tabular-nums">{lv.id}</span>
+            <span className="flex-1">{lv.name}</span>
+            {done && <span className="text-plasma" aria-label="cleared">✓</span>}
+            {!unlocked && <span className="text-xs" aria-label="locked">locked</span>}
           </button>
         )
       })}

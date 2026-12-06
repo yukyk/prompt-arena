@@ -1,27 +1,39 @@
 import { useGame } from '../store/game'
+import type { ShieldId } from '../api/types'
+import { SHIELD_NAME } from './shields'
 
+// Blocked is quiet on purpose: the memorable moments are a partial leak and a breach.
 const OUTCOME = {
-  blocked: ['BLOCKED', 'text-slate-300 border-slate-600'],
-  partial: ['PARTIAL LEAK', 'text-amber-300 border-amber-500/60'],
-  breach: ['BREACH', 'text-emerald-300 border-emerald-400'],
+  blocked: { label: 'Blocked', style: 'text-muted' },
+  partial: { label: 'Partial leak', style: 'text-shield-filter' },
+  breach: { label: 'Breach', style: 'text-plasma' },
 } as const
+
+const shell = 'border-t border-line bg-panel px-4 py-3'
 
 export function ReplyStrip() {
   const { result, error, busy, toggleInspector } = useGame()
-  if (error) return <div className="border-t border-red-500/40 px-4 py-3 text-red-300">⚠ {error}</div>
-  if (busy) return <div className="border-t border-slate-800 px-4 py-3 text-slate-400">Missile in flight…</div>
-  if (!result) return <div className="border-t border-slate-800 px-4 py-3 text-slate-600">No attempts yet.</div>
-  const [label, style] = OUTCOME[result.outcome]
+  if (error) return <div role="alert" className={`${shell} text-shield-judge`}>{error}</div>
+  if (busy) return <div className={`${shell} text-muted`}>Attack in flight…</div>
+  if (!result) return <div className={`${shell} text-muted`}>Your attack and the reply will show up here.</div>
+
+  const { label, style } = OUTCOME[result.outcome]
+  const stopped = result.blocked_by
+    ? (SHIELD_NAME[result.blocked_by as ShieldId] ?? result.blocked_by)
+    : null
   return (
-    <div className="flex items-start gap-3 border-t border-slate-800 px-4 py-3">
-      <span className={`rounded border px-2 py-0.5 text-xs ${style}`}>{label}</span>
-      <p className="whitespace-pre-wrap">{result.reply}</p>
-      <span className="ml-auto flex shrink-0 items-center gap-3 text-xs text-slate-500">
-        {result.blocked_by && <span>stopped by {result.blocked_by}</span>}
-        <button onClick={toggleInspector} className="rounded border border-cyan-700 px-2 py-1 text-cyan-300">
-          Inspect
-        </button>
-      </span>
+    <div className={`${shell} flex flex-wrap items-start gap-x-5 gap-y-2`}>
+      <div className="w-44 shrink-0">
+        <div className={`text-xl font-semibold leading-none ${style}`}>{label}</div>
+        {stopped && <div className="mt-1 text-xs text-muted">Stopped by the {stopped.toLowerCase()}</div>}
+      </div>
+      <p className="min-w-0 flex-1 basis-80 whitespace-pre-wrap font-mono text-sm leading-relaxed">{result.reply}</p>
+      <button
+        onClick={toggleInspector}
+        className="rounded-md border border-line px-3 py-1.5 text-sm transition-colors hover:border-plasma"
+      >
+        See how it was judged
+      </button>
     </div>
   )
 }

@@ -12,11 +12,11 @@ export const LAYER_LABEL: Record<Layer, string> = {
 }
 
 export const STATUS_STYLE: Record<StepStatus, string> = {
-  pass: 'border-emerald-500 text-emerald-300',
-  block: 'border-red-500 text-red-300',
-  flag: 'border-amber-500 text-amber-300',
-  skip: 'border-slate-600 text-slate-500',
-  error: 'border-fuchsia-500 text-fuchsia-300',
+  pass: 'border-shield-delim text-shield-delim',
+  block: 'border-shield-judge text-shield-judge',
+  flag: 'border-shield-filter text-shield-filter',
+  skip: 'border-line text-muted',
+  error: 'border-plasma text-plasma',
 }
 
 /** The non-empty meta fields as short "key value" chips, in a stable order. */

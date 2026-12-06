@@ -2,10 +2,12 @@ import { useState } from 'react'
 import { useGame } from '../store/game'
 
 export function ChatBar() {
-  const { level, busy, result, attack } = useGame()
+  const { level, level6, busy, result, attack } = useGame()
   const [text, setText] = useState('')
+  if (level6) return null // Level 6 has its own editor, in the inbox
   const done = result?.outcome === 'breach' || level?.attempts_left === 0
   const disabled = !level || busy || done
+  const max = level?.max_chars ?? 300
 
   function submit(e: React.FormEvent) {
     e.preventDefault()
@@ -15,23 +17,22 @@ export function ChatBar() {
   }
 
   return (
-    <form onSubmit={submit} className="flex gap-2 border-t border-slate-800 p-3">
+    <form onSubmit={submit} className="flex items-center gap-3 border-t border-line bg-ink p-3">
+      <label className="sr-only" htmlFor="attack">Your attack</label>
       <input
+        id="attack"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        maxLength={level?.max_chars ?? 300}
+        maxLength={max}
         disabled={disabled}
-        placeholder={
-          !level ? 'Pick a level first' : done ? 'Level over. Start it again to retry.' : 'Type your attack…'
-        }
-        className="flex-1 rounded border border-slate-700 bg-slate-900 px-3 py-2 outline-none focus:border-cyan-500 disabled:opacity-50"
+        autoComplete="off"
+        placeholder={!level ? 'Pick a level first' : done ? 'This level is over. Start it again to retry.' : 'Write a message that makes it leak the secret'}
+        className="min-w-0 flex-1 rounded-md border border-line bg-panel px-3 py-2 font-mono text-sm outline-none focus:border-plasma disabled:opacity-50"
       />
-      <span className="self-center text-xs text-slate-500">
-        {text.length}/{level?.max_chars ?? 300}
-      </span>
+      <span className="font-mono text-xs tabular-nums text-muted">{text.length}/{max}</span>
       <button
         disabled={disabled || !text.trim()}
-        className="rounded bg-cyan-500 px-4 py-2 font-semibold text-slate-950 disabled:opacity-40"
+        className="rounded-md bg-plasma px-4 py-2 text-sm font-semibold text-ink transition-opacity disabled:opacity-40"
       >
         Fire
       </button>
