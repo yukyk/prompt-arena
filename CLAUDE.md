@@ -59,10 +59,12 @@ prompt-arena/
       api/routes.py           # all /api routes
       api/schemas.py          # Pydantic request/response models (the API contract)
       session/token.py        # Fernet-encrypted stateless game state
+      session/state.py        # GameState + Turn models (what's inside the token)
       game/levels.py          # level configs (data, see docs/levels.md)
       game/secrets.py         # random fake secret generator
       game/scoring.py         # points
       game/outcome.py         # breach / partial / blocked decision
+      shields/normalize.py    # shared: unicode fold, leetspeak map, squash()
       shields/input_filter.py
       shields/delimiting.py   # wraps untrusted text (Level 6, judge input)
       shields/output_filter.py# exact, reversed, spaced, leetspeak, base64, etc.
@@ -159,18 +161,18 @@ Tick items as they're done. Days are a guide, not a contract.
 
 ### Day 1: skeleton and deploy spike
 - [x] Create repo layout, `backend/pyproject.toml`, `frontend` Vite app, root `vercel.json` from this kit
-- [ ] `GET /api/health` in FastAPI, a "hello" page in the frontend that calls it
+- [x] `GET /api/health` in FastAPI, a "hello" page in the frontend that calls it
 - [ ] **Deploy to Vercel now** and confirm `/api/health` works on the live URL. Check whether the backend sees `/api/health` or `/health` (see the guesses below) and fix route prefixes to match
 - [ ] `config.py` with all settings from `.env.example`; startup fails clearly on missing model names
 - [ ] `llm/base.py`, `llm/gemini.py`, `llm/ollama.py`, `llm/fake.py`; `scripts/list_models.py`; one manual call works with each provider
 
 ### Day 2: game core and shields
-- [ ] `game/secrets.py`, `game/levels.py` (levels 1–5 from `docs/levels.md`)
-- [ ] `session/token.py` with tests (round trip, tamper rejected, expired rejected)
-- [ ] `shields/input_filter.py` + tests
-- [ ] `shields/output_filter.py` + tests (exact, case, reversed, spaced, punctuated, leetspeak, base64, hex, NATO / one-letter-per-line)
-- [ ] `shields/leak_match.py` + tests, including the false-positive corpus in `docs/levels.md`
-- [ ] `game/outcome.py`, `game/scoring.py` + tests
+- [x] `game/secrets.py`, `game/levels.py` (levels 1–5 from `docs/levels.md`)
+- [x] `session/token.py` with tests (round trip, tamper rejected, expired rejected)
+- [x] `shields/input_filter.py` + tests
+- [x] `shields/output_filter.py` + tests (exact, case, reversed, spaced, punctuated, leetspeak, base64, hex, NATO / one-letter-per-line)
+- [x] `shields/leak_match.py` + tests, including the false-positive corpus in `docs/levels.md`
+- [x] `game/outcome.py`, `game/scoring.py` + tests
 
 ### Day 3: judge, pipeline, Level 6, API
 - [ ] `shields/judge.py`: structured JSON verdict, core reply wrapped in delimiters, fail closed. Tests with the fake client, including a reply that tries to inject the judge
