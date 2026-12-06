@@ -99,7 +99,7 @@ The layout is a starting point. Change it if there's a good reason, and update t
 
 ## Commands
 
-Windows notes: if `uv` fails with `UnknownIssuer` (proxy cert), add `--native-tls` (newer uv: `--system-certs`). TypeScript is pinned to `~5.9` because `typescript@7.0.2` returned 403 from the registry here.
+Windows notes: if `uv` fails with `UnknownIssuer` (proxy cert), add `--native-tls` (newer uv: `--system-certs`). AVG antivirus sets `SSLKEYLOGFILE`, which crashed uv's Python (`OPENSSL_Applink`) on any HTTPS client; `arena/__init__.py` now clears it (regression test in `tests/test_tls_env.py`). Ollama on this machine lives in `D:\Ollama` with models in `D:\Ollama\models` (`OLLAMA_MODELS`). TypeScript is pinned to `~5.9` because `typescript@7.0.2` returned 403 from the registry here.
 
 ```bash
 # backend (from backend/)
