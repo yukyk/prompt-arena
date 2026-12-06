@@ -186,7 +186,7 @@ Tick items as they're done. Days are a guide, not a contract.
 - [ ] First red-team pass: try every technique in `docs/levels.md` on each level and log results in `docs/red-team-log.md`
 
 ### Day 4: 2D game loop
-- [ ] Layout: level list (left), status (right), chat bar and reply strip (bottom), dark sci-fi theme
+- [x] Layout: level list (left), status (right), chat bar and reply strip (bottom), dark sci-fi theme (also wrote `api/types.ts`, `api/client.ts`, `store/game.ts`; a basic start/attack/hint loop already works)
 - [ ] Key dialog (BYOK) and Demo Mode toggle; Demo Mode banner
 - [ ] Full 2D loop: start level, attack, see outcome, hints, attempts, level cleared, unlock next
 - [ ] **Pipeline Inspector** drawer: one row per layer with verdict, detail, latency
