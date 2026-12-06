@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useGame } from './store/game'
 import { DemoBanner } from './ui/DemoBanner'
+import { Inspector } from './ui/Inspector'
 import { KeyDialog } from './ui/KeyDialog'
 import { ChatBar } from './ui/ChatBar'
 import { LevelList } from './ui/LevelList'
@@ -60,6 +61,7 @@ export default function App() {
       <div className="col-span-3"><ReplyStrip /></div>
       <div className="col-span-3"><ChatBar /></div>
       <KeyDialog />
+      <Inspector />
     </div>
   )
 }

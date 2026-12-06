@@ -23,6 +23,7 @@ interface GameStore {
   apiKey: string // memory only by default (security rule 2)
   rememberKey: boolean // opt-in: also keep it in sessionStorage, never localStorage
   keyDialogOpen: boolean
+  inspectorOpen: boolean
   busy: boolean
   error: string | null
   errorCode: string | null
@@ -30,6 +31,7 @@ interface GameStore {
   init: () => Promise<void>
   setApiKey: (key: string, remember: boolean) => void
   openKeyDialog: (open: boolean) => void
+  toggleInspector: () => void
   setMode: (mode: Mode) => Promise<void>
   start: (levelId: number) => Promise<void>
   attack: (prompt: string) => Promise<void>
@@ -93,6 +95,7 @@ export const useGame = create<GameStore>((set, get) => {
     apiKey: storedKey,
     rememberKey: storedKey !== '',
     keyDialogOpen: false,
+    inspectorOpen: false,
     busy: false,
     error: null,
     errorCode: null,
@@ -117,6 +120,7 @@ export const useGame = create<GameStore>((set, get) => {
     },
 
     openKeyDialog: (keyDialogOpen) => set({ keyDialogOpen }),
+    toggleInspector: () => set((s) => ({ inspectorOpen: !s.inspectorOpen })),
 
     // The mode lives inside the encrypted token, so switching means a fresh session.
     setMode: (mode) =>
